@@ -1,30 +1,79 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:worship_show_project/main.dart';
+import 'package:worship_show_project/models/block.dart';
+import 'package:worship_show_project/models/song.dart';
+import 'package:worship_show_project/storage/song_storage.dart';
+import 'package:worship_show_project/widgets/song_editor.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('legacy text and identity survive migration and rename', () {
+    final song = Song.fromJson({'title': 'Praise', 'slides': ['Verse', 'Chorus']},
+        legacyId: 'legacy_test');
+    expect(song.slides, ['Verse', 'Chorus']);
+    expect(song.copyWith(title: 'Renamed').id, song.id);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('round trip preserves lyrics, chords and presentation', () {
+    final original = Song(title: 'Praise', musicalKey: 'D', blocks: [
+      Block(title: 'Verse', content: 'Lyrics', chords: 'D G A',
+        texts: ['Lyrics', 'Decoration'],
+        textPositions: const [Offset(30, 40), Offset(80, 90)],
+        textColor: Colors.red, backgroundColor: Colors.black),
+    ]);
+    final restored = Song.fromJson(original.toJson());
+    expect(restored.id, original.id);
+    expect(restored.musicalKey, 'D');
+    expect(restored.blocks.single.toJson(), original.blocks.single.toJson());
+    final copy = restored.copyWith();
+    copy.blocks.single.content = 'Changed';
+    expect(restored.blocks.single.content, 'Lyrics');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('resolution changes scale positions', () {
+    final block = Block(title: 'V', content: 'Lyrics',
+        textPositions: const [Offset(200, 100)]);
+    block.resize(960, 540, '960×540');
+    expect(block.textPositions.single, const Offset(100, 50));
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('same-title songs do not overwrite each other; rename preserves id', () async {
+    final dir = await Directory.systemTemp.createTemp('worship_test_');
+    addTearDown(() => dir.delete(recursive: true));
+    final storage = SongStorage(folderPath: dir.path);
+    final a = Song(title: 'Same');
+    final b = Song(title: 'Same');
+    await Future.wait([storage.saveSong(a), storage.saveSong(b)]);
+    expect((await storage.loadSongs()).length, 2);
+    await storage.saveSong(a.copyWith(title: 'Renamed'));
+    expect((await storage.loadSongs()).map((s) => s.id), containsAll([a.id, b.id]));
+    await storage.deleteSong(a.id);
+    expect((await storage.loadSongs()).single.id, b.id);
+  });
+
+  test('legacy JSON migrates once and corrupt JSON is retained', () async {
+    final dir = await Directory.systemTemp.createTemp('worship_legacy_');
+    addTearDown(() => dir.delete(recursive: true));
+    final legacy = File(dir.path + '/old.json');
+    await legacy.writeAsString('{"title":"Old","slides":["Verse"]}');
+    final corrupt = File(dir.path + '/broken.json');
+    await corrupt.writeAsString('not JSON');
+    final storage = SongStorage(folderPath: dir.path);
+    final first = (await storage.loadSongs()).single;
+    expect(first.slides, ['Verse']);
+    expect((await storage.loadSongs()).single.id, first.id);
+    expect(await legacy.exists(), isFalse);
+    expect(await corrupt.exists(), isTrue);
+  });
+
+  testWidgets('editor loads saved sections instead of hard-coded sample slides', (tester) async {
+    final song = Song(title: 'Existing', blocks: [
+      Block(title: 'Saved section', content: 'Saved lyrics')
+    ]);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+        SongEditor(song: song, onSongChanged: (_) async {}))));
+    expect(find.text('Saved section'), findsOneWidget);
+    expect(find.text('Saved lyrics'), findsOneWidget);
+    expect(find.text('Текст первого блока'), findsNothing);
   });
 }

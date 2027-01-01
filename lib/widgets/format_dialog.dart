@@ -1,290 +1,124 @@
 import 'package:flutter/material.dart';
 import '../models/block.dart';
-import '../storage/toltip.dart';
 import 'draggable_text_field.dart';
-import '../utils/resolution_manager.dart';
 
-enum ToolMode { none, text, move, textColor, backgroundColor }
+enum ToolMode { text, move }
 
-
+/// Store coordinates in the slide's reference resolution, not viewport pixels.
 class FormatDialog extends StatefulWidget {
   final Block block;
   final Function(Block) onSave;
   final Future<Color?> Function(BuildContext, Color) pickColor;
-
-
-  const FormatDialog({
-    super.key,
-    required this.block,
-    required this.onSave,
-    required this.pickColor,
-  });
-
+  const FormatDialog({super.key, required this.block, required this.onSave, required this.pickColor});
 
   @override
   State<FormatDialog> createState() => _FormatDialogState();
 }
 
-
 class _FormatDialogState extends State<FormatDialog> {
-  late List<String> _tempTexts;
-  late List<Offset> _tempPositions;
-  late Color _tempTextColor;
-  late Color _tempBackgroundColor;
-  late List<TextEditingController> _tempControllers;
-  ToolMode _currentMode = ToolMode.none;
-  final _resolutionManager = ResolutionManager();
+  late final List<TextEditingController> _controllers;
+  late final List<Offset> _positions;
+  final List<TextEditingController> _retired = [];
+  late Color _textColor;
+  late Color _backgroundColor;
+  ToolMode _mode = ToolMode.text;
 
+  double get _scale => 360 / widget.block.resolutionHeight;
+  double get _width => widget.block.resolutionWidth * _scale;
 
   @override
   void initState() {
     super.initState();
-    _initializeTempValues();
+    _controllers = widget.block.texts.map((text) => TextEditingController(text: text)).toList();
+    _positions = widget.block.textPositions.map((point) => point * _scale).toList();
+    _textColor = widget.block.textColor;
+    _backgroundColor = widget.block.backgroundColor;
   }
-
-
-  void _initializeTempValues() {
-    _tempTexts = List.from(widget.block.texts);
-    _tempPositions = List.from(widget.block.textPositions);
-    _tempTextColor = widget.block.textColor;
-    _tempBackgroundColor = widget.block.backgroundColor;
-    _tempControllers = _tempTexts.map((t) => TextEditingController(text: t)).toList();
-  }
-
 
   @override
   void dispose() {
-    for (final controller in _tempControllers) {
+    for (final controller in [..._controllers, ..._retired]) {
       controller.dispose();
     }
     super.dispose();
   }
 
+  void _addText() => setState(() {
+    _controllers.add(TextEditingController());
+    _positions.add(const Offset(24, 24));
+    _mode = ToolMode.text;
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<Size>(
-      valueListenable: _resolutionManager.resolutionNotifier,
-      builder: (context, currentSize, _) {
-        const double leftPanelWidth = 65;
-        const double rightPadding = 20;
-        const double previewHeight = 600.0;
-        final previewWidth = previewHeight * _resolutionManager.aspectRatio;
-
-
-        return Dialog(
-          insetPadding: const EdgeInsets.only(
-            top: 50, left: 50, right: rightPadding, bottom: 50,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: leftPanelWidth + previewWidth + rightPadding,
-              maxWidth: leftPanelWidth + previewWidth + rightPadding,
-              minHeight: previewHeight + 100,
-            ),
-            child: Column(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Форматирование слайда',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildToolPanel(context),
-                      const SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _buildPreview(previewWidth, previewHeight), // фиксированная 600
-                          const SizedBox(height: 8),
-                          _buildActionButtons(), // ← кнопки только здесь
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _color(bool background) async {
+    final color = await widget.pickColor(context, background ? _backgroundColor : _textColor);
+    if (!mounted || color == null) return;
+    setState(() {
+      if (background) {
+        _backgroundColor = color;
+      } else {
+        _textColor = color;
+      }
+    });
   }
 
-
-  Widget _buildToolPanel(BuildContext context) {
-    return SizedBox(
-      width: 65,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          CursorTooltip(
-            message: 'добавить текст',
-              child: IconButton(
-                icon: Icon(
-                  Icons.text_fields,
-                  color: _currentMode == ToolMode.text ? Colors.blue : Colors.grey[350],
-                ),
-                onPressed: () => setState(() {
-                  _currentMode = _currentMode == ToolMode.text ? ToolMode.none : ToolMode.text;
-                }
-              ),
-            )
-          ),
-          CursorTooltip(
-            message: 'перемещение',
-            child: IconButton(
-              icon: Icon(
-                Icons.open_with,
-                color: _currentMode == ToolMode.move ? Colors.blue : Colors.grey[350],
-              ),
-              onPressed: () => setState(() {
-                _currentMode = _currentMode == ToolMode.move ? ToolMode.none : ToolMode.move;
-              }),
-            ),
-          ),
-          CursorTooltip(
-            message: 'цвет текста',
-            child: IconButton(
-              icon: Icon(
-                Icons.color_lens,
-                color: _currentMode == ToolMode.textColor ? Colors.blue : Colors.grey[350],
-              ),
-              onPressed: () async {
-                setState(() => _currentMode = ToolMode.textColor);
-                final color = await widget.pickColor(context, _tempTextColor);
-                if (color != null) setState(() => _tempTextColor = color);
-                setState(() => _currentMode = ToolMode.none);
-              },
-            ),
-          ),
-          CursorTooltip(
-            message: 'цвет фона',
-            child: IconButton(
-              icon: Icon(
-                Icons.format_color_fill,
-                color: _currentMode == ToolMode.backgroundColor ? Colors.blue : Colors.grey[350],
-              ),
-              onPressed: () async {
-                setState(() => _currentMode = ToolMode.backgroundColor);
-                final color = await widget.pickColor(context, _tempBackgroundColor);
-                if (color != null) setState(() => _tempBackgroundColor = color);
-                setState(() => _currentMode = ToolMode.none);
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildResolutionSelector(),
-        ],
-      ),
-    );
-  }
-
-
-  Widget _buildResolutionSelector() {
-    return CursorTooltip(
-    message: 'разрешение',
-      child: PopupMenuButton<String>(
-        tooltip: '',
-        icon: const Icon(Icons.aspect_ratio, size: 28),
-        onSelected: (label) => _resolutionManager.setResolution(label),
-        itemBuilder: (_) => _resolutionManager.availableResolutions.map((label) {
-          return PopupMenuItem<String>(
-            value: label,
-            child: Row(
-              children: [
-                if (_resolutionManager.currentLabel == label)
-                  const Icon(Icons.check, size: 20)
-                else
-                  const SizedBox(width: 20),
-                const SizedBox(width: 8),
-                Text(label, style: const TextStyle(fontSize: 14)),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-
-  Widget _buildPreview(double width, double height) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: GestureDetector(
-        onTapDown: (details) {
-          if (_currentMode == ToolMode.text) {
-            final newController = TextEditingController(text: '');
-            setState(() {
-              _tempTexts.add('');
-              _tempControllers.add(newController);
-              _tempPositions.add(details.localPosition);
-            });
-          }
-        },
-        child: Container(
-          color: _tempBackgroundColor,
-          child: Stack(
-            children: [
-              for (int i = 0; i < _tempTexts.length; i++)
-                DraggableTextField(
-                  key: ValueKey(i),
-                  controller: _tempControllers[i],
-                  position: _tempPositions[i],
-                  minWidth: 150,
-                  minHeight: 36,
-                  maxWidth: width - 20,
-                  textColor: _tempTextColor,
-                  moveMode: _currentMode == ToolMode.move,
-                  onUpdatePosition: (newOffset) => setState(() => _tempPositions[i] = newOffset),
-                  onTapCreateText: () {},
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  Widget _buildActionButtons() {
-    return Row(
-      mainAxisSize: MainAxisSize.min, // ← ширина по кнопкам
-      children: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Отмена'),
-        ),
-        const SizedBox(width: 8),
-        ElevatedButton(
-          onPressed: _saveChanges,
-          child: const Text('Сохранить'),
-        ),
-      ],
-    );
-  }
-
-
-  void _saveChanges() {
-    for (int i = 0; i < _tempControllers.length; i++) {
-      _tempTexts[i] = _tempControllers[i].text;
-    }
-
-
+  void _save() {
     widget.block
-      ..texts = _tempTexts
-      ..textPositions = _tempPositions
-      ..textColor = _tempTextColor
-      ..backgroundColor = _tempBackgroundColor;
-
-
+      ..texts = _controllers.map((controller) => controller.text).toList()
+      ..textPositions = _positions.map((point) => point / _scale).toList()
+      ..textColor = _textColor
+      ..backgroundColor = _backgroundColor;
     widget.onSave(widget.block);
     Navigator.pop(context);
   }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 850, maxHeight: 650),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Форматирование слайда'),
+          Wrap(spacing: 4, children: [
+            IconButton(tooltip: 'Добавить текст', onPressed: _addText, icon: const Icon(Icons.add)),
+            IconButton(tooltip: 'Редактировать текст', isSelected: _mode == ToolMode.text,
+              onPressed: () => setState(() => _mode = ToolMode.text), icon: const Icon(Icons.text_fields)),
+            IconButton(tooltip: 'Перемещение', isSelected: _mode == ToolMode.move,
+              onPressed: () => setState(() => _mode = ToolMode.move), icon: const Icon(Icons.open_with)),
+            IconButton(tooltip: 'Цвет текста', onPressed: () => _color(false), icon: const Icon(Icons.color_lens)),
+            IconButton(tooltip: 'Цвет фона', onPressed: () => _color(true), icon: const Icon(Icons.format_color_fill)),
+            IconButton(tooltip: 'Удалить последний дополнительный текст',
+              onPressed: _controllers.length > 1 ? () => setState(() {
+                _retired.add(_controllers.removeLast());
+                _positions.removeLast();
+              }) : null, icon: const Icon(Icons.delete_outline)),
+          ]),
+          Flexible(child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: _width, height: 360,
+              child: ColoredBox(color: _backgroundColor,
+                child: Stack(clipBehavior: Clip.hardEdge, children: [
+                  for (var i = 0; i < _controllers.length; i++)
+                    DraggableTextField(
+                      key: ObjectKey(_controllers[i]),
+                      controller: _controllers[i], position: _positions[i],
+                      minWidth: 80, maxWidth: (_width - 16).clamp(80, 1200).toDouble(),
+                      textColor: _textColor, moveMode: _mode == ToolMode.move,
+                      onUpdatePosition: (offset) => setState(() => _positions[i] = offset),
+                      onTapCreateText: () {},
+                    ),
+                ]),
+              ),
+            ),
+          )),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, children: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+            FilledButton(onPressed: _save, child: const Text('Сохранить')),
+          ]),
+        ]),
+      ),
+    ),
+  );
 }

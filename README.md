@@ -1,16 +1,30 @@
-# worship_show_project
+# Worship Show
 
-A new Flutter project.
+Flutter prototype for preparing and presenting church songs. The product goal is one canonical song source with different views for the operator, musicians and audience.
 
-## Getting Started
+## Current development scope
 
-This project is a starting point for a Flutter application.
+- Local song library with stable identifiers and legacy JSON import.
+- Song sections with lyrics, manually entered chords, key and slide layout.
+- Desktop editor, responsive library navigation and local musician/audience preview.
+- No account service, remote synchronization, shared church workspace or calendar yet.
+- Web uses browser-local storage; cloud synchronization and desktop deployment are future work.
 
-A few resources to get you started if this is your first Flutter project:
+## Development
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Requires Flutter with Dart 3.8.1 or later (compatible with the project constraints).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Run:
+
+    flutter pub get
+    flutter analyze
+    flutter test
+    flutter run -d chrome
+
+Web is the primary target. On web, songs are stored in the current browser and origin. Clearing site data removes them; other devices do not share songs yet. Native platforms retain their file repository.
+
+See [architecture and roadmap](docs/architecture.md).
+
+## Web hosting
+
+Enable GitHub Pages in Settings > Pages, choose GitHub Actions as Source, then merge the web changes to main. The deployment workflow builds and publishes the app to `https://bg0202.github.io/flutter_WorshipShow/` after tests pass. See Actions for deployment status.
