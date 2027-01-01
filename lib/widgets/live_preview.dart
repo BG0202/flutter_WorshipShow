@@ -19,12 +19,12 @@ class _LivePreviewState extends State<LivePreview> {
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0,
-      widget.song.blocks.isEmpty ? 0 : widget.song.blocks.length - 1).toInt();
+      widget.song.arrangedBlocks.isEmpty ? 0 : widget.song.arrangedBlocks.length - 1).toInt();
   }
 
   @override
   Widget build(BuildContext context) {
-    final blocks = widget.song.blocks;
+    final blocks = widget.song.arrangedBlocks;
     if (blocks.isEmpty) {
       return Scaffold(appBar: AppBar(title: Text(widget.song.title)),
           body: const Center(child: Text('Нет слайдов')));

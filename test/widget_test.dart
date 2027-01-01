@@ -112,13 +112,6 @@ void main() {
     expect(find.text('Форматировать слайд'), findsOneWidget);
     expect(find.text('Переименовать'), findsOneWidget);
   });
-}
-
-class _MenuTestStorage extends SongStorage {
-  final Song song;
-  _MenuTestStorage(this.song);
-  @override
-  Future<List<Song>> loadSongs() async => [song];
 
   test('arrangement repeats references, not lyrics, and survives JSON', () {
     final verse = Block(title: 'Verse 1', content: 'Verse lyrics');
@@ -144,4 +137,13 @@ class _MenuTestStorage extends SongStorage {
     expect(first.copyWith(blocks: first.blocks.reversed.toList()).arrangedBlocks
         .map((b) => b.content), ['C', 'V']);
   });
+
+}
+
+class _MenuTestStorage extends SongStorage {
+  final Song song;
+  _MenuTestStorage(this.song);
+  @override
+  Future<List<Song>> loadSongs() async => [song];
+
 }

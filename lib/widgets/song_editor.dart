@@ -117,10 +117,11 @@ class _SongEditorState extends State<SongEditor> {
   }
 
   void _preview() {
+    final song = widget.song.copyWith(blocks: _blocks, musicalKey: _musicalKey);
+    final selectedId = _blocks.isEmpty ? null : _blocks[_selected].id;
+    final occurrence = song.arrangement.indexWhere((id) => id == selectedId);
     Navigator.push(context, MaterialPageRoute<void>(
-      builder: (_) => LivePreview(song: widget.song.copyWith(
-        blocks: _blocks, musicalKey: _musicalKey,
-      ), initialIndex: _selected),
+      builder: (_) => LivePreview(song: song, initialIndex: occurrence < 0 ? 0 : occurrence),
     ));
   }
 

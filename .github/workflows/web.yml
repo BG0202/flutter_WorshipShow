@@ -21,7 +21,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter test test/widget_test.dart
+      - run: flutter test test/widget_test.dart test/workspace_controller_test.dart
       - run: flutter test --platform chrome test/web/song_storage_test.dart
       - run: flutter build web --release --base-href /flutter_WorshipShow/
       - uses: actions/upload-artifact@v4
