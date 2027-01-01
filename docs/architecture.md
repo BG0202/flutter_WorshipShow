@@ -22,3 +22,7 @@ This is not a production-ready cloud architecture. Layout objects still use Flut
 ## Verification
 
 Run flutter pub get (refresh the lockfile), flutter analyze and flutter test. Test real target devices before deployment. No credentials, cloud accounts or external infrastructure are assumed in this change.
+
+## Web-first decision (2027-01-01)
+
+Flutter Web is now the primary delivery target. The same editor and local presentation views run in the browser. The repository has separate native and web persistence implementations; browser data is local, not an account or cloud database. GitHub Pages serves the static frontend. Shared accounts, song revisions and live sessions will require a separately hosted backend. Native packaging is deferred, not removed.
