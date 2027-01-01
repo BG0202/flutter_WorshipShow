@@ -1,7 +1,7 @@
 name: Build and publish Worship Show Web
 on:
   push:
-    branches: [main, fix/song-foundation]
+    branches: [main, fix/song-foundation, feature/workspace-layout]
   workflow_dispatch:
 permissions:
   contents: read
