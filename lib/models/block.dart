@@ -1,8 +1,13 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 
 /// The first text element contains the canonical lyrics; subsequent
 /// elements are presentation decorations.
 class Block {
+  final String id;
+  static final _random = Random.secure();
+  static bool validId(String value) => RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(value);
+  static String newId() => List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   String title;
   TextAlign textAlign;
   List<String> texts;
@@ -17,6 +22,7 @@ class Block {
   double displayHeight;
 
   Block({
+    String? id,
     required this.title,
     required String content,
     this.textAlign = TextAlign.left,
@@ -28,7 +34,8 @@ class Block {
     this.resolutionWidth = 1920,
     this.resolutionHeight = 1080,
     this.selectedResolutionLabel = '1920×1080',
-  }) : texts = texts == null || texts.isEmpty ? [content] : List.of(texts),
+  }) : id = id != null && validId(id) ? id : newId(),
+       texts = texts == null || texts.isEmpty ? [content] : List.of(texts),
        textPositions = List.of(textPositions ?? const []),
        displayWidth = resolutionWidth,
        displayHeight = resolutionHeight {
@@ -55,6 +62,7 @@ class Block {
   }
 
   Map<String, dynamic> toJson() => {
+    'id': id,
     'title': title,
     'content': content,
     'chords': chords,
@@ -68,7 +76,8 @@ class Block {
     'selectedResolutionLabel': selectedResolutionLabel,
   };
 
-  factory Block.fromJson(Map<String, dynamic> json) => Block(
+  factory Block.fromJson(Map<String, dynamic> json, {String? legacyId}) => Block(
+    id: json['id'] is String && validId(json['id'] as String) ? json['id'] as String : legacyId,
     title: json['title'] as String? ?? '',
     content: json['content'] as String? ?? '',
     chords: json['chords'] as String? ?? '',

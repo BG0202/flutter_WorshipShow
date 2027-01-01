@@ -112,6 +112,32 @@ void main() {
     expect(find.text('Форматировать слайд'), findsOneWidget);
     expect(find.text('Переименовать'), findsOneWidget);
   });
+
+  test('arrangement repeats references, not lyrics, and survives JSON', () {
+    final verse = Block(title: 'Verse 1', content: 'Verse lyrics');
+    final chorus = Block(title: 'Chorus', content: 'Chorus lyrics');
+    final song = Song(title: 'Song', blocks: [verse, chorus],
+        arrangement: [verse.id, verse.id, chorus.id, verse.id]);
+    final restored = Song.fromJson(song.toJson());
+    expect(restored.blocks.length, 2);
+    expect(restored.arrangedBlocks.map((b) => b.id),
+        [verse.id, verse.id, chorus.id, verse.id]);
+    final edited = verse.copy()..content = 'Updated';
+    final updated = restored.copyWith(blocks: [edited, chorus]);
+    expect(updated.arrangedBlocks.map((b) => b.content),
+        ['Updated', 'Updated', 'Chorus lyrics', 'Updated']);
+    expect(updated.copyWith(blocks: [chorus]).arrangement, [chorus.id]);
+  });
+
+  test('legacy slide IDs are stable and default arrangement follows slide order', () {
+    final json = {'id': 'old', 'title': 'Old', 'slides': ['V', 'C']};
+    final first = Song.fromJson(json);
+    final second = Song.fromJson(json);
+    expect(first.arrangement, second.arrangement);
+    expect(first.copyWith(blocks: first.blocks.reversed.toList()).arrangedBlocks
+        .map((b) => b.content), ['C', 'V']);
+  });
+
 }
 
 class _MenuTestStorage extends SongStorage {
@@ -119,4 +145,5 @@ class _MenuTestStorage extends SongStorage {
   _MenuTestStorage(this.song);
   @override
   Future<List<Song>> loadSongs() async => [song];
+
 }
