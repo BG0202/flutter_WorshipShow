@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:worship_show_project/widgets/main_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worship_show_project/models/block.dart';
 import 'package:worship_show_project/models/song.dart';
@@ -76,4 +78,45 @@ void main() {
     expect(find.text('Saved lyrics'), findsOneWidget);
     expect(find.text('Текст первого блока'), findsNothing);
   });
+
+  testWidgets('secondary click opens custom song menu', (tester) async {
+    final song = Song(title: 'Right-click song');
+    await tester.pumpWidget(MaterialApp(
+      home: MainScreen(storage: _MenuTestStorage(song)),
+    ));
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Right-click song').first),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Переименовать'), findsOneWidget);
+    expect(find.text('Удалить'), findsOneWidget);
+  });
+
+  testWidgets('secondary click opens custom slide menu', (tester) async {
+    final song = Song(title: 'Song', blocks: [
+      Block(title: 'Right-click slide', content: 'Lyrics'),
+    ]);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+        SongEditor(song: song, onSongChanged: (_) async {}))));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Right-click slide')),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Форматировать слайд'), findsOneWidget);
+    expect(find.text('Переименовать'), findsOneWidget);
+  });
+}
+
+class _MenuTestStorage extends SongStorage {
+  final Song song;
+  _MenuTestStorage(this.song);
+  @override
+  Future<List<Song>> loadSongs() async => [song];
 }

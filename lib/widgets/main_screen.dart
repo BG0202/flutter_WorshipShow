@@ -143,6 +143,36 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  static const _songMenuItems = [
+    PopupMenuItem<String>(value: 'rename', child: Text('Переименовать')),
+    PopupMenuItem<String>(value: 'delete', child: Text('Удалить')),
+  ];
+
+  Future<void> _handleSongAction(Song song, String action) async {
+    if (!mounted || _busy) return;
+    if (action == 'rename') await _rename(song);
+    if (action == 'delete') await _delete(song);
+  }
+
+  Future<void> _showSongContextMenu(
+    BuildContext itemContext, Song song, Offset globalPosition,
+  ) async {
+    if (_busy) return;
+    final overlay = Overlay.of(itemContext).context.findRenderObject() as RenderBox;
+    final position = overlay.globalToLocal(globalPosition);
+    final action = await showMenu<String>(
+      context: itemContext,
+      position: RelativeRect.fromSize(
+        Rect.fromLTWH(position.dx, position.dy, 0, 0),
+        overlay.size,
+      ),
+      items: _songMenuItems,
+    );
+    if (mounted && action != null) {
+      await _handleSongAction(song, action);
+    }
+  }
+
   Widget _library({bool closeOnSelect = false}) {
     final visible = _songs.where((song) =>
       song.title.toLowerCase().contains(_query.toLowerCase())).toList();
@@ -163,24 +193,23 @@ class _MainScreenState extends State<MainScreen> {
         itemCount: visible.length,
         itemBuilder: (context, index) {
           final song = visible[index];
-          return ListTile(
-            title: Text(song.title),
-            subtitle: song.musicalKey.isEmpty ? null : Text(song.musicalKey),
-            selected: song.id == _selectedId,
-            onTap: () {
-              setState(() => _selectedId = song.id);
-              if (closeOnSelect) Navigator.pop(context);
-            },
-            trailing: PopupMenuButton<String>(
-              enabled: !_busy,
-              onSelected: (action) async {
-                if (action == 'rename') await _rename(song);
-                if (action == 'delete') await _delete(song);
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onSecondaryTapDown: (details) =>
+                _showSongContextMenu(context, song, details.globalPosition),
+            child: ListTile(
+              title: Text(song.title),
+              subtitle: song.musicalKey.isEmpty ? null : Text(song.musicalKey),
+              selected: song.id == _selectedId,
+              onTap: () {
+                setState(() => _selectedId = song.id);
+                if (closeOnSelect) Navigator.pop(context);
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'rename', child: Text('Переименовать')),
-                PopupMenuItem(value: 'delete', child: Text('Удалить')),
-              ],
+              trailing: PopupMenuButton<String>(
+                enabled: !_busy,
+                onSelected: (action) => _handleSongAction(song, action),
+                itemBuilder: (_) => _songMenuItems,
+              ),
             ),
           );
         },
