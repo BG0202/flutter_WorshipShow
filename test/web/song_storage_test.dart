@@ -1,3 +1,6 @@
+@TestOn('browser')
+library;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worship_show_project/models/block.dart';
 import 'package:worship_show_project/models/song.dart';
